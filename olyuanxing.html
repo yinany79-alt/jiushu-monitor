@@ -1,0 +1,1265 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>九数算法中台 - 监控告警</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', 'Microsoft YaHei', sans-serif; }
+        [x-cloak] { display: none !important; }
+    </style>
+</head>
+<body class="bg-[#f5f7fa] text-slate-900 overflow-hidden" x-data="{
+    openMenus: ['model', 'aiflow'],
+    currentPage: 'home',  // home: 监控告警首页, detail: 监控视图详情
+    activeTab: 'ol-learning',
+    selectedTask: 'daily_online_rec332',
+    selectedInstance: '364653061927595014',
+    expandedGroups: ['daily_train', 'OL_learning'],
+    expandedRuns: '36465306319',
+    detailDrawerOpen: false,
+    detailMainTab: 'link',
+    selectedNode: '',
+    initChart() {
+        const ctx = document.getElementById('metricChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: ['10s', '20s', '30s', '40s', '50s', '60s'],
+                datasets: [{
+                    label: 'Accuracy',
+                    data: [0.82, 0.85, 0.89, 0.92, 0.94, 0.95],
+                    borderColor: '#2563eb',
+                    tension: 0.4,
+                    fill: true,
+                    backgroundColor: 'rgba(37, 99, 235, 0.1)'
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+        });
+    },
+    toggleMenu(menu) {
+        if (this.openMenus.includes(menu)) {
+            this.openMenus = this.openMenus.filter(m => m !== menu);
+        } else {
+            this.openMenus.push(menu);
+        }
+    },
+    toggleGroup(group) {
+        if (this.expandedGroups.includes(group)) {
+            this.expandedGroups = this.expandedGroups.filter(g => g !== group);
+        } else {
+            this.expandedGroups.push(group);
+        }
+    },
+    openDetail(nodeName) {
+        this.selectedNode = nodeName;
+        this.detailDrawerOpen = true;
+        setTimeout(() => { if (this.detailMainTab === 'metrics') this.initMetricCharts(); }, 100);
+    }
+}">
+
+    <div class="flex h-screen w-full">
+        <!-- 左侧边栏 - 九数算法中台导航 -->
+        <aside class="w-60 bg-white border-r border-slate-200 flex flex-col shrink-0">
+            <div class="h-16 px-6 flex items-center gap-2 border-b border-slate-200">
+                <div class="flex items-center gap-2">
+                    <div class="text-blue-600 font-bold text-xl tracking-tight">⿟ 九数算法中台</div>
+                </div>
+            </div>
+            <nav class="flex-1 overflow-y-auto py-2 text-sm">
+                <div class="px-4 py-2 flex items-center gap-2 hover:bg-slate-50 cursor-pointer transition-all">
+                    <i data-lucide="layout-grid" class="w-4 h-4 text-slate-500"></i>
+                    <span class="text-slate-700">工作空间详情</span>
+                </div>
+                <div class="px-4 py-2 flex items-center gap-2 hover:bg-slate-50 cursor-pointer transition-all text-slate-700">
+                    <i data-lucide="cube" class="w-4 h-4 text-slate-500"></i>
+                    <span>模型广场</span>
+                </div>
+                <div class="px-4 py-2 flex items-center gap-2 hover:bg-slate-50 cursor-pointer transition-all text-slate-700">
+                    <i data-lucide="database" class="w-4 h-4 text-slate-500"></i>
+                    <span>数据广场 <span class="ml-1 bg-red-500 text-white text-[10px] px-1 rounded">新</span></span>
+                </div>
+
+                <!-- 数据准备 -->
+                <div class="text-slate-700">
+                    <div @click="toggleMenu('data')" class="px-4 py-2 flex items-center justify-between hover:bg-slate-50 cursor-pointer transition-all">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="brush" class="w-4 h-4 text-slate-500"></i>
+                            <span>数据准备</span>
+                        </div>
+                        <i data-lucide="chevron-down" class="w-3 h-3 text-slate-400 transition-transform" :class="openMenus.includes('data') ? 'rotate-180' : ''"></i>
+                    </div>
+                    <div x-show="openMenus.includes('data')" class="pl-8 text-slate-600">
+                        <div class="py-1.5 px-4 hover:bg-slate-50 cursor-pointer">数据清洗</div>
+                        <div class="py-1.5 px-4 hover:bg-slate-50 cursor-pointer">特征中心</div>
+                        <div class="py-1.5 px-4 hover:bg-slate-50 cursor-pointer text-blue-600">样本中心 <span class="ml-1 bg-red-500 text-white text-[10px] px-1 rounded">新</span></div>
+                        <div class="py-1.5 px-4 hover:bg-slate-50 cursor-pointer">数据集市管理</div>
+                    </div>
+                </div>
+
+                <!-- 模型开发与训练 -->
+                <div class="text-slate-700">
+                    <div @click="toggleMenu('model')" class="px-4 py-2 flex items-center justify-between hover:bg-slate-50 cursor-pointer transition-all">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="code" class="w-4 h-4 text-slate-500"></i>
+                            <span>模型开发与训练</span>
+                        </div>
+                        <i data-lucide="chevron-down" class="w-3 h-3 text-slate-400 transition-transform" :class="openMenus.includes('model') ? 'rotate-180' : ''"></i>
+                    </div>
+                    <div x-show="openMenus.includes('model')" class="pl-8 text-slate-600">
+                        <div class="py-1.5 px-4 hover:bg-slate-50 cursor-pointer">Notebook建模</div>
+                        <div class="py-1.5 px-4 hover:bg-slate-50 cursor-pointer">可视化建模</div>
+                        <div class="py-1.5 px-4 hover:bg-slate-50 cursor-pointer">脚本建模</div>
+                    </div>
+                </div>
+
+                <div class="px-4 py-2 flex items-center gap-2 hover:bg-slate-50 cursor-pointer transition-all text-slate-700">
+                    <i data-lucide="settings" class="w-4 h-4 text-slate-500"></i>
+                    <span>模型管理</span>
+                </div>
+                <div class="px-4 py-2 flex items-center gap-2 hover:bg-slate-50 cursor-pointer transition-all text-slate-700">
+                    <i data-lucide="zap" class="w-4 h-4 text-slate-500"></i>
+                    <span>模型优化</span>
+                </div>
+                <div class="px-4 py-2 flex items-center gap-2 hover:bg-slate-50 cursor-pointer transition-all text-slate-700">
+                    <i data-lucide="check-circle" class="w-4 h-4 text-slate-500"></i>
+                    <span>模型评测</span>
+                </div>
+                <div class="px-4 py-2 flex items-center gap-2 hover:bg-slate-50 cursor-pointer transition-all text-slate-700">
+                    <i data-lucide="calculator" class="w-4 h-4 text-slate-500"></i>
+                    <span>模型计算</span>
+                </div>
+                <div class="px-4 py-2 flex items-center gap-2 hover:bg-slate-50 cursor-pointer transition-all text-slate-700">
+                    <i data-lucide="send" class="w-4 h-4 text-slate-500"></i>
+                    <span>在线推理</span>
+                </div>
+                <div class="px-4 py-2 flex items-center gap-2 hover:bg-slate-50 cursor-pointer transition-all text-slate-700">
+                    <i data-lucide="package" class="w-4 h-4 text-slate-500"></i>
+                    <span>批量推理</span>
+                </div>
+                <div class="px-4 py-2 flex items-center gap-2 hover:bg-slate-50 cursor-pointer transition-all text-slate-700">
+                    <i data-lucide="terminal-square" class="w-4 h-4 text-slate-500"></i>
+                    <span>端推理</span>
+                </div>
+
+                <!-- AIFlow工作流 -->
+                <div class="text-slate-700">
+                    <div @click="toggleMenu('aiflow')" class="px-4 py-2 flex items-center justify-between hover:bg-slate-50 cursor-pointer transition-all">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="git-branch" class="w-4 h-4 text-slate-500"></i>
+                            <span>AIFlow工作流</span>
+                        </div>
+                        <i data-lucide="chevron-down" class="w-3 h-3 text-slate-400 transition-transform" :class="openMenus.includes('aiflow') ? 'rotate-180' : ''"></i>
+                    </div>
+                    <div x-show="openMenus.includes('aiflow')" class="pl-8 text-slate-600">
+                        <div class="py-1.5 px-4 hover:bg-slate-50 cursor-pointer">工作流管理</div>
+                        <div class="font-medium text-slate-700">工作流运维</div>
+                        <div class="py-1.5 px-4 hover:bg-slate-50 cursor-pointer">任务运维</div>
+                        <div class="py-1.5 px-4 hover:bg-slate-50 cursor-pointer">实例运维</div>
+                        <div class="py-1.5 px-4 bg-blue-100/50 text-blue-700 rounded cursor-pointer font-medium">监控告警</div>
+                        <div class="py-1.5 px-4 hover:bg-slate-50 cursor-pointer">组件管理</div>
+                    </div>
+                </div>
+
+                <div class="px-4 py-2 flex items-center gap-2 hover:bg-slate-50 cursor-pointer transition-all text-slate-700">
+                    <i data-lucide="box" class="w-4 h-4 text-slate-500"></i>
+                    <span>AI 资产</span>
+                </div>
+                <div class="px-4 py-2 flex items-center gap-2 hover:bg-slate-50 cursor-pointer transition-all text-slate-700">
+                    <i data-lucide="docker" class="w-4 h-4 text-slate-500"></i>
+                    <span>镜像管理</span>
+                </div>
+            </nav>
+            <div class="border-t border-slate-200 p-3 flex justify-center">
+                <button class="p-1 hover:bg-slate-100 rounded">
+                    <i data-lucide="menu" class="w-4 h-4 text-slate-500"></i>
+                </button>
+            </div>
+        </aside>
+
+        <!-- 主内容区 -->
+        <main class="flex-1 flex flex-col min-w-0 overflow-hidden bg-[#f5f7fa]">
+            <!-- 顶部导航栏 -->
+            <header class="h-16 bg-white border-b border-slate-200 px-6 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-4">
+                    <button class="px-3 py-1.5 bg-blue-50 text-blue-700 rounded-md text-sm font-medium flex items-center gap-1">
+                        <i data-lucide="home" class="w-4 h-4"></i> 总览
+                    </button>
+                    <span class="text-slate-500 text-sm">智能产品部 <i data-lucide="chevron-down" class="w-3 h-3 inline"></i></span>
+                </div>
+                <div class="flex items-center gap-4">
+                    <button class="relative p-2 text-slate-500 hover:bg-slate-100 rounded-full">
+                        <i data-lucide="bell" class="w-5 h-5"></i>
+                    </button>
+                    <button class="p-2 text-slate-500 hover:bg-slate-100 rounded-full">
+                        <i data-lucide="help-circle" class="w-5 h-5"></i>
+                    </button>
+                    <button class="p-2 text-slate-500 hover:bg-slate-100 rounded-full">
+                        <i data-lucide="settings" class="w-5 h-5"></i>
+                    </button>
+                    <div class="flex items-center gap-2 px-2 cursor-pointer hover:bg-slate-50 rounded py-1">
+                        <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=yangyinan" class="w-6 h-6 rounded-full" />
+                        <span class="text-sm text-slate-700">yangyinan.8</span>
+                    </div>
+                </div>
+            </header>
+
+            <!-- 监控告警首页 -->
+            <div class="flex-1 overflow-hidden p-6" x-show="currentPage === 'home'">
+                <div class="h-full flex flex-col bg-white border border-slate-200 rounded overflow-hidden">
+                    <!-- 页面标题和说明 -->
+                    <div class="px-8 py-6 border-b border-slate-200">
+                        <div class="flex items-center justify-between mb-3">
+                            <h1 class="text-xl font-bold text-slate-800">监控告警</h1>
+                            <div class="flex items-center gap-4">
+                                <a href="#" class="text-sm text-blue-600 hover:text-blue-800 flex items-center gap-1"><i data-lucide="user-plus" class="w-4 h-4"></i> 组管理员申请</a>
+                                <a href="#" class="text-sm text-blue-600 hover:text-blue-800 flex items-center gap-1"><i data-lucide="book-open" class="w-4 h-4"></i> 帮助文档</a>
+                            </div>
+                        </div>
+                        <p class="text-sm text-slate-600 leading-relaxed max-w-3xl">
+                            监控告警用于对任务运行状态及产出质量进行实时检测和异常通知。支持设置规则监控，可覆盖从节点级别到全流程链路的监控需求。
+                            一旦任务出现运行超时、失败、数据异常等情况，系统将自动触发告警。
+                            并通过预设渠道（如企业微信、邮件等）通知相关负责人，便于快速定位问题并响应处理。
+                        </p>
+                    </div>
+
+                    <!-- 标签栏 -->
+                    <div class="px-6 border-b border-slate-200 bg-slate-50/50">
+                        <div class="flex gap-6">
+                            <button class="py-3 text-sm text-slate-500 hover:text-slate-700 border-b-2 border-transparent">告警记录</button>
+                            <button class="py-3 text-sm text-slate-500 hover:text-slate-700 border-b-2 border-transparent">告警规则配置</button>
+                            <button class="py-3 text-sm text-blue-600 font-medium border-b-2 border-blue-600">OL-learning</button>
+                        </div>
+                    </div>
+
+                    <div class="flex-1 flex overflow-hidden">
+                        <!-- 左侧任务列表 -->
+                        <aside class="w-80 border-r border-slate-200 flex flex-col bg-white p-4">
+                            <button class="mb-4 px-4 py-1.5 bg-blue-600 text-white text-sm rounded w-fit">新增监控任务</button>
+                            <div class="flex-1 overflow-y-auto space-y-4">
+                                <div @click="selectedTask = 'daily_online_rec332'" class="p-3 border-2 rounded-xl cursor-pointer transition-all" :class="selectedTask === 'daily_online_rec332' ? 'border-blue-400 bg-blue-50/30' : 'border-slate-200 hover:border-blue-200 bg-white'">
+                                    <div class="flex items-center justify-between mb-2">
+                                        <div class="flex items-center gap-2">
+                                            <i data-lucide="alert-circle" class="w-5 h-5 text-slate-700"></i>
+                                            <span class="font-medium text-slate-800">daily_online_rec332</span>
+                                        </div>
+                                        <span class="px-2 py-0.5 bg-indigo-100 text-indigo-700 text-xs rounded-full">运行中</span>
+                                    </div>
+                                    <div class="text-xs text-slate-500 space-y-1">
+                                        <div>执行时间: 每天 10:00</div>
+                                        <div>上次运行成功：2026-02-25 09:36</div>
+                                    </div>
+                                </div>
+
+                                <div @click="selectedTask = 'daily_online_rec332_2'" class="p-3 border-2 rounded-xl cursor-pointer transition-all" :class="selectedTask === 'daily_online_rec332_2' ? 'border-blue-400 bg-blue-50/30' : 'border-slate-200 hover:border-blue-200 bg-white'">
+                                    <div class="flex items-center justify-between mb-2">
+                                        <div class="flex items-center gap-2">
+                                            <i data-lucide="alert-circle" class="w-5 h-5 text-slate-700"></i>
+                                            <span class="font-medium text-slate-800">daily_online_rec332</span>
+                                        </div>
+                                        <span class="px-2 py-0.5 bg-green-100 text-green-700 text-xs rounded-full">成功</span>
+                                    </div>
+                                    <div class="text-xs text-slate-500 space-y-1">
+                                        <div>执行时间: 每天 10:00</div>
+                                        <div>上次运行成功：2026-02-25 09:36</div>
+                                    </div>
+                                </div>
+
+                                <div @click="selectedTask = 'daily_online_rec332_3'" class="p-3 border-2 rounded-xl cursor-pointer transition-all" :class="selectedTask === 'daily_online_rec332_3' ? 'border-blue-400 bg-blue-50/30' : 'border-slate-200 hover:border-blue-200 bg-white'">
+                                    <div class="flex items-center justify-between mb-2">
+                                        <div class="flex items-center gap-2">
+                                            <i data-lucide="alert-circle" class="w-5 h-5 text-slate-700"></i>
+                                            <span class="font-medium text-slate-800">daily_online_rec332</span>
+                                        </div>
+                                        <span class="px-2 py-0.5 bg-green-100 text-green-700 text-xs rounded-full">成功</span>
+                                    </div>
+                                    <div class="text-xs text-slate-500 space-y-1">
+                                        <div>执行时间: 每天 10:00</div>
+                                        <div>上次运行成功：2026-02-25 09:36</div>
+                                    </div>
+                                </div>
+
+                                <div @click="selectedTask = 'daily_online_rec332_4'" class="p-3 border-2 rounded-xl cursor-pointer transition-all" :class="selectedTask === 'daily_online_rec332_4' ? 'border-blue-400 bg-blue-50/30' : 'border-slate-200 hover:border-blue-200 bg-white'">
+                                    <div class="flex items-center justify-between mb-2">
+                                        <div class="flex items-center gap-2">
+                                            <i data-lucide="alert-circle" class="w-5 h-5 text-slate-700"></i>
+                                            <span class="font-medium text-slate-800">daily_online_rec332</span>
+                                        </div>
+                                        <span class="px-2 py-0.5 bg-green-100 text-green-700 text-xs rounded-full">成功</span>
+                                    </div>
+                                    <div class="text-xs text-slate-500 space-y-1">
+                                        <div>执行时间: 每天 10:00</div>
+                                        <div>上次运行成功：2026-02-25 09:36</div>
+                                    </div>
+                                </div>
+
+                                <div @click="selectedTask = 'daily_online_rec332_5'" class="p-3 border-2 rounded-xl cursor-pointer transition-all" :class="selectedTask === 'daily_online_rec332_5' ? 'border-blue-400 bg-blue-50/30' : 'border-slate-200 hover:border-blue-200 bg-white'">
+                                    <div class="flex items-center justify-between mb-2">
+                                        <div class="flex items-center gap-2">
+                                            <i data-lucide="alert-circle" class="w-5 h-5 text-slate-700"></i>
+                                            <span class="font-medium text-slate-800">daily_online_rec332</span>
+                                        </div>
+                                        <span class="px-2 py-0.5 bg-green-100 text-green-700 text-xs rounded-full">成功</span>
+                                    </div>
+                                    <div class="text-xs text-slate-500 space-y-1">
+                                        <div>执行时间: 每天 10:00</div>
+                                        <div>上次运行成功：2026-02-25 09:36</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </aside>
+
+                        <!-- 右侧任务详情 -->
+                        <section class="flex-1 overflow-y-auto p-6 bg-white">
+                            <div class="flex items-center justify-end mb-6">
+                                <div class="flex items-center gap-3">
+                                    <button @click="currentPage = 'detail'" class="px-4 py-2 bg-blue-600 text-white text-sm rounded hover:bg-blue-700 transition-all">进入监控视图</button>
+                                    <button class="px-4 py-2 border border-slate-700 text-slate-700 text-sm rounded hover:bg-slate-50 transition-all">从列表删除</button>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-8">
+                                <div class="space-y-6">
+                                    <!-- 任务基本信息 -->
+                                    <div>
+                                        <h3 class="text-lg font-semibold text-slate-800 pb-2 border-b border-slate-300 mb-4">任务基本信息</h3>
+                                        <table class="text-sm">
+                                            <tr>
+                                                <td class="pr-8 py-1 text-slate-600 font-medium align-top">任务名称：</td>
+                                                <td class="py-1 text-slate-700">daily_online_rec332</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="pr-8 py-1 text-slate-600 font-medium align-top">任务ID：</td>
+                                                <td class="py-1 text-slate-700">7794153</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="pr-8 py-1 text-slate-600 font-medium align-top">任务修改时间：</td>
+                                                <td class="py-1 text-slate-700">2026-02-25 09:35</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="pr-8 py-1 text-slate-600 font-medium align-top">任务创建时间：</td>
+                                                <td class="py-1 text-slate-700">2026-02-25 09:35</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="pr-8 py-1 text-slate-600 font-medium align-top">任务描述：</td>
+                                                <td class="py-1 text-slate-700">天更加在线学习流程，检测当前的监控机制是否健全，产品测试</td>
+                                            </tr>
+                                        </table>
+                                    </div>
+
+                                    <!-- 调度信息 -->
+                                    <div>
+                                        <h3 class="text-lg font-semibold text-slate-800 pb-2 border-b border-slate-300 mb-4">调度信息</h3>
+                                        <table class="text-sm">
+                                            <tr>
+                                                <td class="pr-8 py-1 text-slate-600 font-medium align-top">调度周期：</td>
+                                                <td class="py-1 text-slate-700">天</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="pr-8 py-1 text-slate-600 font-medium align-top">运行时间：</td>
+                                                <td class="py-1 text-slate-700">10:00</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="pr-8 py-1 text-slate-600 font-medium align-top">下次执行时间：</td>
+                                                <td class="py-1 text-slate-700">2026-02-25 10:00</td>
+                                            </tr>
+                                        </table>
+                                    </div>
+
+                                    <!-- 运行统计 -->
+                                    <div>
+                                        <h3 class="text-lg font-semibold text-slate-800 pb-2 border-b border-slate-300 mb-4">运行统计</h3>
+                                        <div class="flex items-center gap-8">
+                                            <div class="text-center">
+                                                <div class="relative w-32 h-32 mx-auto mb-2">
+                                                    <svg class="w-full h-full transform -rotate-90">
+                                                        <!-- 背景 -->
+                                                        <circle cx="64" cy="64" r="52" fill="none" stroke="#e5e7eb" stroke-width="12" />
+                                                        <!-- 成功部分：28/30 = 93.3% -->
+                                                        <circle cx="64" cy="64" r="52" fill="none" stroke="#059669" stroke-width="12" stroke-dasharray="326.56" stroke-dashoffset="0" stroke-linecap="round" />
+                                                        <!-- 失败部分：2/30 = 6.7% 放在最后 -->
+                                                        <circle cx="64" cy="64" r="52" fill="none" stroke="#dc2626" stroke-width="12" stroke-dasharray="326.56" stroke-dashoffset="304.79" stroke-linecap="round" />
+                                                    </svg>
+                                                    <div class="absolute inset-0 flex flex-col items-center justify-center">
+                                                        <div class="text-2xl font-bold text-slate-800">30 次</div>
+                                                        <div class="text-xs text-slate-500">(总运行)</div>
+                                                    </div>
+                                                </div>
+                                                <div class="text-xl font-semibold text-slate-800">28 次 <span class="text-green-600 text-base">✓</span></div>
+                                                <div class="text-xl font-semibold text-slate-800 mt-1">2 次失败 <span class="text-red-600 text-base">✕</span></div>
+                                            </div>
+                                            <div class="flex-1">
+                                                <div class="text-xs font-medium text-slate-600 mb-2">最近运行实例</div>
+                                                <div class="space-y-2 text-xs">
+                                                    <div class="flex items-center justify-between px-3 py-1.5 bg-slate-100 rounded">
+                                                        <div>
+                                                            <div class="text-slate-600">2026-02-26 (今日)</div>
+                                                        </div>
+                                                        <div>
+                                                            <span class="px-2 py-0.5 bg-green-100 text-green-700 rounded">成功</span>
+                                                            <span class="ml-1 text-slate-500">2154564787933</span>
+                                                        </div>
+                                                    </div>
+                                                    <div class="flex items-center justify-between px-3 py-1.5 bg-white">
+                                                        <div>
+                                                            <div class="text-slate-600">2026-02-26 9:00:23 – 2026-02-27 15:30:21<br>(耗时15h 2m 50s)</div>
+                                                        </div>
+                                                        <div>
+                                                            <span class="px-2 py-0.5 bg-green-100 text-green-700 rounded">成功</span>
+                                                            <span class="ml-1 text-slate-50">2154564787933</span>
+                                                        </div>
+                                                    </div>
+                                                    <div class="flex items-center justify-between px-3 py-1.5 bg-white">
+                                                        <div>
+                                                            <div class="text-slate-600">2026-02-25</div>
+                                                        </div>
+                                                        <div>
+                                                            <span class="px-2 py-0.5 bg-green-100 text-green-700 rounded">成功</span>
+                                                            <span class="ml-1 text-slate-50">2154564787933</span>
+                                                        </div>
+                                                    </div>
+                                                    <div class="flex items-center justify-between px-3 py-1.5 bg-slate-100 rounded">
+                                                        <div>
+                                                            <div class="text-slate-600">2026-02-26 9:00:23 – 2026-02-27 15:30:21<br>(耗时15h 21m 50s)</div>
+                                                        </div>
+                                                        <div>
+                                                            <span class="px-2 py-0.5 bg-red-100 text-red-700 rounded">失败</span>
+                                                            <span class="ml-1 text-slate-50">2154564787933</span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- DAG 流程图 -->
+                                <div class="bg-slate-50/30 p-6 rounded">
+                                    <div class="h-full flex flex-col">
+                                        <div class="flex-1 relative bg-gradient-to-br from-green-50/40 to-blue-50/40 rounded-lg border border-green-100 p-6 min-h-[420px] shadow-inner">
+                                            <div class="text-xs font-semibold text-green-700 mb-2 px-2">daily 分组</div>
+                                            <svg viewBox="0 0 440 520" class="w-full h-full">
+                                                <!-- daily 分组标题 -->
+                                                <rect x="140" y="15" width="160" height="30" fill="#10b981" rx="6" />
+                                                <text x="220" y="35" text-anchor="middle" font-size="14" fill="white" font-weight="bold">daily 分组</text>
+
+                                                <!-- daily_eval -->
+                                                <g transform="translate(90, 60)">
+                                                    <rect x="0" y="0" width="110" height="40" fill="white" rx="6" stroke="#2563eb" stroke-width="2" filter="drop-shadow(0 1px 2px rgba(0,0,0,0.1))" />
+                                                    <text x="55" y="20" text-anchor="middle" font-size="12" fill="#2563eb" font-weight="500">daily_eval</text>
+                                                    <text x="55" y="34" text-anchor="middle" font-size="10" fill="#6b7280">CustomEval</text>
+                                                </g>
+
+                                                <!-- daily_train -->
+                                                <g transform="translate(240, 60)">
+                                                    <rect x="0" y="0" width="110" height="40" fill="white" rx="6" stroke="#2563eb" stroke-width="2" filter="drop-shadow(0 1px 2px rgba(0,0,0,0.1))" />
+                                                    <text x="55" y="20" text-anchor="middle" font-size="12" fill="#2563eb" font-weight="500">daily_train</text>
+                                                    <text x="55" y="34" text-anchor="middle" font-size="10" fill="#6b7280">ModelTrain</text>
+                                                </g>
+
+                                                <!-- 连接线 -->
+                                                <path d="M 145 100 L 145 130" stroke="#2563eb" stroke-width="3" fill="none" marker-end="url(#arrowhead)" />
+                                                <path d="M 295 100 L 295 130" stroke="#2563eb" stroke-width="3" fill="none" marker-end="url(#arrowhead)" />
+
+                                                <!-- CustomSortp_V1 -->
+                                                <g transform="translate(70, 130)">
+                                                    <rect x="0" y="0" width="160" height="45" fill="white" rx="6" stroke="#2563eb" stroke-width="2" filter="drop-shadow(0 1px 2px rgba(0,0,0,0.1))" />
+                                                    <text x="80" y="22" text-anchor="middle" font-size="12" fill="#2563eb" font-weight="500">CustomSortp_V1</text>
+                                                    <text x="80" y="36" text-anchor="middle" font-size="10" fill="#6b7280">CustomScriptV1</text>
+                                                </g>
+
+                                                <!-- CustomGoript_V1 -->
+                                                <g transform="translate(250, 130)">
+                                                    <rect x="0" y="0" width="160" height="45" fill="white" rx="6" stroke="#2563eb" stroke-width="2" filter="drop-shadow(0 1px 2px rgba(0,0,0,0.1))" />
+                                                    <text x="80" y="22" text-anchor="middle" font-size="12" fill="#2563eb" font-weight="500">CustomGoript_V1</text>
+                                                    <text x="80" y="36" text-anchor="middle" font-size="10" fill="#6b7280">CustomScriptV1</text>
+                                                </g>
+
+                                                <!-- 连接线 -->
+                                                <path d="M 150 175 L 150 205" stroke="#2563eb" stroke-width="3" fill="none" marker-end="url(#arrowhead)" />
+                                                <path d="M 330 175 L 330 205" stroke="#2563eb" stroke-width="3" fill="none" marker-end="url(#arrowhead)" />
+
+                                                <!-- daily_model_build -->
+                                                <g transform="translate(120, 205)">
+                                                    <rect x="0" y="0" width="170" height="45" fill="white" rx="6" stroke="#2563eb" stroke-width="2" filter="drop-shadow(0 1px 2px rgba(0,0,0,0.1))" />
+                                                    <text x="85" y="22" text-anchor="middle" font-size="12" fill="#2563eb" font-weight="500">daily_model_build</text>
+                                                    <text x="85" y="36" text-anchor="middle" font-size="10" fill="#6b7280">ModelBuilder</text>
+                                                </g>
+
+                                                <!-- 连接线 -->
+                                                <path d="M 205 250 L 205 275" stroke="#2563eb" stroke-width="3" fill="none" marker-end="url(#arrowhead)" />
+
+                                                <!-- ModelGuard -->
+                                                <g transform="translate(150, 275)">
+                                                    <rect x="0" y="0" width="140" height="45" fill="white" rx="6" stroke="#2563eb" stroke-width="2" filter="drop-shadow(0 1px 2px rgba(0,0,0,0.1))" />
+                                                    <text x="70" y="22" text-anchor="middle" font-size="12" fill="#2563eb" font-weight="500">ModelGuard</text>
+                                                    <text x="70" y="36" text-anchor="middle" font-size="10" fill="#6b7280">QualityCheck</text>
+                                                </g>
+
+                                                <!-- 连接线 -->
+                                                <path d="M 220 320 L 220 275" stroke="#2563eb" stroke-width="3" fill="none" marker-end="url(#arrowhead)" />
+
+                                                <!-- ModelPublish -->
+                                                <g transform="translate(165, 320)">
+                                                    <rect x="0" y="0" width="140" height="45" fill="white" rx="6" stroke="#2563eb" stroke-width="2" filter="drop-shadow(0 1px 2px rgba(0,0,0,0.1))" />
+                                                    <text x="70" y="22" text-anchor="middle" font-size="12" fill="#2563eb" font-weight="500">ModelPublish</text>
+                                                    <text x="70" y="36" text-anchor="middle" font-size="10" fill="#6b7280">ModelDeploy</text>
+                                                </g>
+
+                                                <!-- 连接线 -->
+                                                <path d="M 235 365 L 235 390" stroke="#2563eb" stroke-width="3" fill="none" marker-end="url(#arrowhead)" />
+
+                                                <!-- Online-controller -->
+                                                <g transform="translate(155, 390)">
+                                                    <rect x="0" y="0" width="160" height="55" fill="#f8fafc" rx="6" stroke="#64748b" stroke-width="2" filter="drop-shadow(0 1px 2px rgba(0,0,0,0.1))" />
+                                                    <text x="80" y="25" text-anchor="middle" font-size="14" fill="#475569" font-weight="600">Online-controller</text>
+                                                    <text x="80" y="42" text-anchor="middle" font-size="10" fill="#64748b">control V2</text>
+                                                </g>
+
+                                                <!-- 箭头标记定义 -->
+                                                <defs>
+                                                    <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+                                                        <polygon points="0 0, 10 3.5, 0 7" fill="#2563eb" />
+                                                    </marker>
+                                                </defs>
+                                            </svg>
+                                        </div>
+
+                                        <!-- OL 分组 -->
+                                        <div class="mt-4 relative bg-gradient-to-br from-blue-50/50 to-indigo-50/50 rounded-lg border border-blue-100 p-4 h-40 shadow-inner">
+                                            <div class="text-xs font-semibold text-blue-700 mb-2 px-2">OL-learning 分组</div>
+                                            <svg viewBox="0 0 680 120" class="w-full h-full">
+                                                <!-- CustomSortp_06998 -->
+                                                <g transform="translate(10, 15)">
+                                                    <rect x="0" y="0" width="150" height="50" fill="white" rx="6" stroke="#2563eb" stroke-width="2" filter="drop-shadow(0 1px 2px rgba(0,0,0,0.1))" />
+                                                    <text x="75" y="24" text-anchor="middle" font-size="12" fill="#2563eb" font-weight="500">CustomSortp_06998</text>
+                                                    <text x="75" y="40" text-anchor="middle" font-size="10" fill="#6b7280">CustomScriptV1</text>
+                                                </g>
+                                                <path d="M 160 40 L 180 40" stroke="#2563eb" stroke-width="3" fill="none" marker-end="url(#arrowhead2)" />
+
+                                                <!-- CustomSorpt_e564 -->
+                                                <g transform="translate(180, 15)">
+                                                    <rect x="0" y="0" width="150" height="50" fill="white" rx="6" stroke="#2563eb" stroke-width="2" filter="drop-shadow(0 1px 2px rgba(0,0,0,0.1))" />
+                                                    <text x="75" y="24" text-anchor="middle" font-size="12" fill="#2563eb" font-weight="500">CustomSorpt_e564</text>
+                                                    <text x="75" y="40" text-anchor="middle" font-size="10" fill="#6b7280">CustomScriptV1</text>
+                                                </g>
+                                                <path d="M 330 40 L 350 40" stroke="#2563eb" stroke-width="3" fill="none" marker-end="url(#arrowhead2)" />
+
+                                                <!-- CustomGorpt_4142f -->
+                                                <g transform="translate(350, 15)">
+                                                    <rect x="0" y="0" width="150" height="50" fill="white" rx="6" stroke="#2563eb" stroke-width="2" filter="drop-shadow(0 1px 2px rgba(0,0,0,0.1))" />
+                                                    <text x="75" y="24" text-anchor="middle" font-size="12" fill="#2563eb" font-weight="500">CustomGorpt_4142f</text>
+                                                    <text x="75" y="40" text-anchor="middle" font-size="10" fill="#6b7280">CustomScriptV1</text>
+                                                </g>
+                                                <path d="M 500 40 L 520 40" stroke="#2563eb" stroke-width="3" fill="none" marker-end="url(#arrowhead2)" />
+
+                                                <!-- CustomGorptjh0511 -->
+                                                <g transform="translate(520, 15)">
+                                                    <rect x="0" y="0" width="150" height="50" fill="white" rx="6" stroke="#2563eb" stroke-width="2" filter="drop-shadow(0 1px 2px rgba(0,0,0,0.1))" />
+                                                    <text x="75" y="24" text-anchor="middle" font-size="12" fill="#2563eb" font-weight="500">CustomGorptjh0511</text>
+                                                    <text x="75" y="40" text-anchor="middle" font-size="10" fill="#6b7280">CustomScriptV1</text>
+                                                </g>
+
+                                                <!-- 箭头标记定义 -->
+                                                <defs>
+                                                    <marker id="arrowhead2" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+                                                        <polygon points="0 0, 10 3.5, 0 7" fill="#2563eb" />
+                                                    </marker>
+                                                </defs>
+                                            </svg>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 监控视图详情页 -->
+            <div class="flex-1 overflow-hidden p-6" x-show="currentPage === 'detail'">
+                <div class="h-full flex flex-col bg-white border border-slate-200 rounded overflow-hidden">
+                    <!-- 面包屑和标题 -->
+                    <div class="px-6 py-4 border-b border-slate-200">
+                        <div class="flex items-center gap-2 text-sm text-slate-500 mb-2">
+                            <i @click="currentPage = 'home'" data-lucide="chevron-left" class="w-4 h-4 cursor-pointer"></i>
+                            <span class="text-slate-800 font-medium">监控视图</span>
+                        </div>
+                        <h1 class="text-2xl font-semibold text-slate-800 flex items-center gap-2">
+                            任务名：daily_online_rec332
+                            <i data-lucide="external-link" class="w-4 h-4 text-slate-400 cursor-pointer"></i>
+                        </h1>
+                    </div>
+
+                    <!-- 筛选栏 -->
+                    <div class="px-6 py-4 border-b border-slate-200 bg-slate-50/50">
+                        <div class="flex items-center gap-12">
+                            <div class="flex items-center gap-3">
+                                <label class="text-slate-700 text-sm whitespace-nowrap">实例ID</label>
+                                <select class="w-48 px-3 py-2 border border-slate-300 rounded-md text-sm text-slate-500 bg-white focus:outline-none focus:ring-1 focus:ring-blue-500">
+                                    <option>请输入实例ID</option>
+                                </select>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <label class="text-slate-700 text-sm whitespace-nowrap">实例状态</label>
+                                <select class="w-48 px-3 py-2 border border-slate-300 rounded-md text-sm text-slate-500 bg-white focus:outline-none focus:ring-1 focus:ring-blue-500">
+                                    <option>请选择实例状态</option>
+                                </select>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <label class="text-slate-700 text-sm whitespace-nowrap">实例计划执行时间</label>
+                                <div class="relative">
+                                    <input type="text" placeholder="请选择时间" class="w-56 px-3 py-2 border border-slate-300 rounded-md text-sm text-slate-500 bg-white focus:outline-none focus:ring-1 focus:ring-blue-500" />
+                                    <i data-lucide="clock" class="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 主体内容：实例列表 + 任务详情 -->
+                    <div class="flex-1 flex overflow-hidden">
+                        <!-- 左侧实例列表 -->
+                        <aside class="w-72 border-r border-slate-200 flex flex-col bg-white">
+                            <div class="px-4 py-3 font-medium text-slate-700 bg-slate-50/50 border-b border-slate-200">实例列表</div>
+                            <div class="flex-1 overflow-y-auto">
+                                <div @click="selectedInstance = '364653061927595014'" class="px-4 py-3 border-b border-slate-100 cursor-pointer hover:bg-slate-50" :class="selectedInstance === '364653061927595014' ? 'bg-blue-50' : ''">
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <a href="#" class="text-blue-600 font-medium text-base">364653061927595014</a>
+                                        <span class="px-2 py-0.5 bg-blue-100 text-blue-700 text-xs rounded">运行中</span>
+                                    </div>
+                                    <div class="text-sm text-slate-500">计划执行时间: 2025-02-06 08:22:12</div>
+                                </div>
+                                <div @click="selectedInstance = '364653061927595014_2'" class="px-4 py-3 border-b border-slate-100 cursor-pointer hover:bg-slate-50" :class="selectedInstance === '364653061927595014_2' ? 'bg-blue-50' : ''">
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <a href="#" class="text-blue-600 font-medium text-base">364653061927595014</a>
+                                        <span class="px-2 py-0.5 bg-green-100 text-green-700 text-xs rounded">成功</span>
+                                    </div>
+                                    <div class="text-sm text-slate-500">计划执行时间: 2025-02-06 08:22:12</div>
+                                </div>
+                                <div @click="selectedInstance = '364653061927595014_3'" class="px-4 py-3 border-b border-slate-100 cursor-pointer hover:bg-slate-50" :class="selectedInstance === '364653061927595014_3' ? 'bg-blue-50' : ''">
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <a href="#" class="text-blue-600 font-medium text-base">364653061927595014</a>
+                                        <span class="px-2 py-0.5 bg-green-100 text-green-700 text-xs rounded">成功</span>
+                                    </div>
+                                    <div class="text-sm text-slate-500">计划执行时间: 2025-02-06 08:22:12</div>
+                                </div>
+                                <div @click="selectedInstance = '364653061927595014_4'" class="px-4 py-3 border-b border-slate-100 cursor-pointer hover:bg-slate-50" :class="selectedInstance === '364653061927595014_4' ? 'bg-blue-50' : ''">
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <a href="#" class="text-blue-600 font-medium text-base">364653061927595014</a>
+                                        <span class="px-2 py-0.5 bg-green-100 text-green-700 text-xs rounded">成功</span>
+                                    </div>
+                                    <div class="text-sm text-slate-500">计划执行时间: 2025-02-06 08:22:12</div>
+                                </div>
+                                <div @click="selectedInstance = '364653061927595014_5'" class="px-4 py-3 border-b border-slate-100 cursor-pointer hover:bg-slate-50" :class="selectedInstance === '364653061927595014_5' ? 'bg-blue-50' : ''">
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <a href="#" class="text-blue-600 font-medium text-base">364653061927595014</a>
+                                        <span class="px-2 py-0.5 bg-green-100 text-green-700 text-xs rounded">成功</span>
+                                    </div>
+                                    <div class="text-sm text-slate-500">计划执行时间: 2025-02-06 08:22:12</div>
+                                </div>
+                            </div>
+                            <!-- 分页 -->
+                            <div class="px-4 py-3 border-t border-slate-200 flex items-center justify-center gap-4">
+                                <button class="w-6 h-6 flex items-center justify-center text-slate-400 hover:text-slate-600"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+                                <button class="w-8 h-8 flex items-center justify-center border border-slate-300 rounded text-slate-700 bg-white">1</button>
+                                <span class="text-slate-500">/ <span class="text-slate-700">5</span></span>
+                                <button class="w-6 h-6 flex items-center justify-center text-slate-600 hover:text-slate-800"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+                            </div>
+                        </aside>
+
+                        <!-- 右侧任务详情 -->
+                        <section class="flex-1 overflow-y-auto p-4 bg-slate-50/30">
+                            <!-- daily_train 分组 -->
+                            <div class="mb-4 border border-slate-200 rounded bg-white overflow-hidden">
+                                <div @click="toggleGroup('daily_train')" class="px-4 py-2 flex items-center gap-2 cursor-pointer hover:bg-slate-50">
+                                    <i data-lucide="chevron-down" class="w-4 h-4 text-slate-500 transition-transform" :class="expandedGroups.includes('daily_train') ? 'rotate-0' : '-rotate-90'"></i>
+                                    <span class="px-3 py-1 bg-amber-100 text-amber-800 rounded text-sm font-medium">daily_train分组</span>
+                                </div>
+                                <div x-show="expandedGroups.includes('daily_train')" class="overflow-x-auto">
+                                    <table class="w-full text-sm text-left">
+                                        <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                                            <tr>
+                                                <th class="px-4 py-2 font-medium"></th>
+                                                <th class="px-4 py-2 font-medium">组件实例ID</th>
+                                                <th class="px-4 py-2 font-medium">节点名称</th>
+                                                <th class="px-4 py-2 font-medium">运行状态</th>
+                                                <th class="px-4 py-2 font-medium">计划执行时间</th>
+                                                <th class="px-4 py-2 font-medium">开始运行时间</th>
+                                                <th class="px-4 py-2 font-medium">结束运行时间</th>
+                                                <th class="px-4 py-2 font-medium">运行时长</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody class="divide-y divide-slate-100">
+                                            <tr class="hover:bg-slate-50">
+                                                <td class="px-2 py-2">
+                                                    <button @click="toggleGroup('daily_run_3645')" class="p-1 hover:bg-slate-100 rounded">
+                                                        <i data-lucide="grip-vertical" class="w-4 h-4 text-slate-500"></i>
+                                                    </button>
+                                                    <button @click="expandedRuns === '36465306319' ? expandedRuns = '' : expandedRuns = '36465306319'" class="p-1 hover:bg-slate-100 rounded">
+                                                        <i data-lucide="plus" class="w-3 h-3 text-slate-500"></i>
+                                                    </button>
+                                                </td>
+                                                <td class="px-4 py-2 text-slate-700">36465306319 <i @click="openDetail('daily_eval')" data-lucide="file-text" class="w-4 h-4 inline text-blue-500 cursor-pointer"></i></td>
+                                                <td class="px-4 py-2 text-slate-700">daily_eval</td>
+                                                <td class="px-4 py-2">
+                                                    <div class="flex items-center gap-2">
+                                                        <span class="w-3 h-3 rounded-full bg-green-500"></span>
+                                                        <span class="text-slate-700">成功</span>
+                                                    </div>
+                                                </td>
+                                                <td class="px-4 py-2 text-slate-600">2025-04-06 12:29:46</td>
+                                                <td class="px-4 py-2 text-slate-600">2025-04-06 12:29:46</td>
+                                                <td class="px-4 py-2 text-slate-600">2025-04-06 12:29:46</td>
+                                                <td class="px-4 py-2 text-slate-600">2分23秒</td>
+                                            </tr>
+                                            <tr class="hover:bg-slate-50">
+                                                <td class="px-2 py-2">
+                                                    <button class="p-1 hover:bg-slate-100 rounded"><i data-lucide="grip-vertical" class="w-4 h-4 text-slate-500"></i></button>
+                                                    <button class="p-1 hover:bg-slate-100 rounded"><i data-lucide="plus" class="w-3 h-3 text-slate-500"></i></button>
+                                                </td>
+                                                <td class="px-4 py-2 text-slate-700">36465306319 <i @click="openDetail('daily_train')" data-lucide="file-text" class="w-4 h-4 inline text-blue-500 cursor-pointer"></i></td>
+                                                <td class="px-4 py-2 text-slate-700">daily_train</td>
+                                                <td class="px-4 py-2">
+                                                    <div class="flex items-center gap-2">
+                                                        <span class="w-3 h-3 rounded-full bg-green-500"></span>
+                                                        <span class="text-slate-700">成功</span>
+                                                    </div>
+                                                </td>
+                                                <td class="px-4 py-2 text-slate-600">2025-04-06 10:53:47</td>
+                                                <td class="px-4 py-2 text-slate-600">2025-04-06 10:53:47</td>
+                                                <td class="px-4 py-2 text-slate-600">2025-04-06 10:53:47</td>
+                                                <td class="px-4 py-2 text-slate-600">-</td>
+                                            </tr>
+                                            <tr class="hover:bg-slate-50">
+                                                <td class="px-2 py-2">
+                                                    <button class="p-1 hover:bg-slate-100 rounded"><i data-lucide="grip-vertical" class="w-4 h-4 text-slate-500"></i></button>
+                                                    <button class="p-1 hover:bg-slate-100 rounded"><i data-lucide="plus" class="w-3 h-3 text-slate-500"></i></button>
+                                                </td>
+                                                <td class="px-4 py-2 text-slate-700">36465306319 <i @click="openDetail('model_build')" data-lucide="file-text" class="w-4 h-4 inline text-blue-500 cursor-pointer"></i></td>
+                                                <td class="px-4 py-2 text-slate-700">model_build</td>
+                                                <td class="px-4 py-2">
+                                                    <div class="flex items-center gap-2">
+                                                        <span class="w-3 h-3 rounded-full bg-green-500"></span>
+                                                        <span class="text-slate-700">成功</span>
+                                                    </div>
+                                                </td>
+                                                <td class="px-4 py-2 text-slate-600">2025-04-06 10:28:03</td>
+                                                <td class="px-4 py-2 text-slate-600">2025-04-06 10:28:03</td>
+                                                <td class="px-4 py-2 text-slate-600">2025-04-06 10:28:03</td>
+                                                <td class="px-4 py-2 text-slate-600">2分23秒</td>
+                                            </tr>
+                                            <tr class="hover:bg-slate-50">
+                                                <td class="px-2 py-2">
+                                                    <button class="p-1 hover:bg-slate-100 rounded"><i data-lucide="grip-vertical" class="w-4 h-4 text-slate-500"></i></button>
+                                                    <button class="p-1 hover:bg-slate-100 rounded"><i data-lucide="plus" class="w-3 h-3 text-slate-500"></i></button>
+                                                </td>
+                                                <td class="px-4 py-2 text-slate-700">36465306319 <i @click="openDetail('model_publish')" data-lucide="file-text" class="w-4 h-4 inline text-blue-500 cursor-pointer"></i></td>
+                                                <td class="px-4 py-2 text-slate-700">model_publish</td>
+                                                <td class="px-4 py-2">
+                                                    <div class="flex items-center gap-2">
+                                                        <span class="w-3 h-3 rounded-full bg-green-500"></span>
+                                                        <span class="text-slate-700">成功</span>
+                                                    </div>
+                                                </td>
+                                                <td class="px-4 py-2 text-slate-600">2025-04-06 08:28:33</td>
+                                                <td class="px-4 py-2 text-slate-600">2025-04-06 08:28:33</td>
+                                                <td class="px-4 py-2 text-slate-600">2025-04-06 08:28:33</td>
+                                                <td class="px-4 py-2 text-slate-600">2分23秒</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                    <!-- 子表格 - 运行记录 -->
+                                    <div x-show="expandedRuns === '36465306319'" class="border-t border-slate-200 bg-slate-50/50 px-8 py-2">
+                                        <table class="w-full text-sm text-left">
+                                            <thead class="text-slate-600 border-b border-slate-200">
+                                                <tr>
+                                                    <th class="px-3 py-2 font-medium">运行记录ID</th>
+                                                    <th class="px-3 py-2 font-medium">组件实例ID</th>
+                                                    <th class="px-3 py-2 font-medium">运行状态</th>
+                                                    <th class="px-3 py-2 font-medium">开始运行时间</th>
+                                                    <th class="px-3 py-2 font-medium">结束运行时间</th>
+                                                    <th class="px-3 py-2 font-medium">运行时长</th>
+                                                    <th class="px-3 py-2 font-medium">运行方式</th>
+                                                    <th class="px-3 py-2 font-medium">操作</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody class="divide-y divide-slate-100">
+                                                <tr>
+                                                    <td class="px-3 py-2 text-slate-700">321235487223</td>
+                                                    <td class="px-3 py-2 text-slate-700">36465306319</td>
+                                                    <td class="px-3 py-2">
+                                                        <div class="flex items-center gap-2">
+                                                            <span class="w-3 h-3 rounded-full bg-green-500"></span>
+                                                            <span class="text-slate-700">成功</span>
+                                                        </div>
+                                                    </td>
+                                                    <td class="px-3 py-2 text-slate-600">2025-04-21 23:59:59</td>
+                                                    <td class="px-3 py-2 text-slate-600">2025-04-21 23:59:59</td>
+                                                    <td class="px-3 py-2 text-slate-600">2分23秒</td>
+                                                    <td class="px-3 py-2 text-slate-600">重跑</td>
+                                                    <td class="px-3 py-2"><button @click="openDetail('daily_eval')" class="text-blue-600 hover:text-blue-800">查看日志</button></td>
+                                                </tr>
+                                                <tr>
+                                                    <td class="px-3 py-2 text-slate-700">3344531123178</td>
+                                                    <td class="px-3 py-2 text-slate-70">36465306319</td>
+                                                    <td class="px-3 py-2">
+                                                        <div class="flex items-center gap-2">
+                                                            <span class="w-3 h-3 rounded-full bg-red-500"></span>
+                                                            <span class="text-slate-700">失败</span>
+                                                        </div>
+                                                    </td>
+                                                    <td class="px-3 py-2 text-slate-600">2025-04-21 23:59:59</td>
+                                                    <td class="px-3 py-2 text-slate-600">2025-04-21 23:59:59</td>
+                                                    <td class="px-3 py-2 text-slate-600">2分23秒</td>
+                                                    <td class="px-3 py-2 text-slate-600">--</td>
+                                                    <td class="px-3 py-2"><button @click="openDetail('daily_eval')" class="text-blue-600 hover:text-blue-800">查看日志</button></td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- OL_learning 分组 -->
+                            <div class="mb-4 border border-slate-200 rounded bg-white overflow-hidden">
+                                <div @click="toggleGroup('OL_learning')" class="px-4 py-2 flex items-center gap-2 cursor-pointer hover:bg-slate-50">
+                                    <i data-lucide="chevron-down" class="w-4 h-4 text-slate-500 transition-transform" :class="expandedGroups.includes('OL_learning') ? 'rotate-0' : '-rotate-90'"></i>
+                                    <span class="px-3 py-1 bg-emerald-100 text-emerald-800 rounded text-sm font-medium">OL_learning分组</span>
+                                </div>
+                                <div x-show="expandedGroups.includes('OL_learning')" class="overflow-x-auto">
+                                    <table class="w-full text-sm text-left">
+                                        <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                                            <tr>
+                                                <th class="px-4 py-2 font-medium"></th>
+                                                <th class="px-4 py-2 font-medium">组件实例ID</th>
+                                                <th class="px-4 py-2 font-medium">节点名称</th>
+                                                <th class="px-4 py-2 font-medium">运行状态</th>
+                                                <th class="px-4 py-2 font-medium">计划执行时间</th>
+                                                <th class="px-4 py-2 font-medium">开始运行时间</th>
+                                                <th class="px-4 py-2 font-medium">结束运行时间</th>
+                                                <th class="px-4 py-2 font-medium">运行时长</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody class="divide-y divide-slate-100">
+                                            <tr class="hover:bg-slate-50">
+                                                <td class="px-2 py-2">
+                                                    <button class="p-1 hover:bg-slate-100 rounded"><i data-lucide="grip-vertical" class="w-4 h-4 text-slate-500"></i></button>
+                                                    <button class="p-1 hover:bg-slate-100 rounded"><i data-lucide="plus" class="w-3 h-3 text-slate-500"></i></button>
+                                                </td>
+                                                <td class="px-4 py-2 text-slate-700">36465306319 <i @click="openDetail('OL_train')" data-lucide="file-text" class="w-4 h-4 inline text-blue-500 cursor-pointer"></i></td>
+                                                <td class="px-4 py-2 text-slate-700">OL_train</td>
+                                                <td class="px-4 py-2">
+                                                    <div class="flex items-center gap-2">
+                                                        <span class="w-3 h-3 rounded-full bg-blue-500"></span>
+                                                        <span class="text-slate-700">运行中</span>
+                                                    </div>
+                                                </td>
+                                                <td class="px-4 py-2 text-slate-600">2025-04-06 12:29:46</td>
+                                                <td class="px-4 py-2 text-slate-600">2025-04-06 12:29:46</td>
+                                                <td class="px-4 py-2 text-slate-600">2025-04-06 12:29:46</td>
+                                                <td class="px-4 py-2 text-slate-600">2分23秒</td>
+                                            </tr>
+                                            <tr class="hover:bg-slate-50">
+                                                <td class="px-2 py-2">
+                                                    <button class="p-1 hover:bg-slate-100 rounded"><i data-lucide="grip-vertical" class="w-4 h-4 text-slate-500"></i></button>
+                                                    <button class="p-1 hover:bg-slate-100 rounded"><i data-lucide="plus" class="w-3 h-3 text-slate-500"></i></button>
+                                                </td>
+                                                <td class="px-4 py-2 text-slate-700">36465306319 <i @click="openDetail('OL_export')" data-lucide="file-text" class="w-4 h-4 inline text-blue-500 cursor-pointer"></i></td>
+                                                <td class="px-4 py-2 text-slate-700">OL_export</td>
+                                                <td class="px-4 py-2">
+                                                    <div class="flex items-center gap-2">
+                                                        <span class="w-3 h-3 rounded-full bg-blue-500"></span>
+                                                        <span class="text-slate-700">运行中</span>
+                                                    </div>
+                                                </td>
+                                                <td class="px-4 py-2 text-slate-600">2025-04-06 10:53:47</td>
+                                                <td class="px-4 py-2 text-slate-600">2025-04-06 10:53:47</td>
+                                                <td class="px-4 py-2 text-slate-600">2025-04-06 10:53:47</td>
+                                                <td class="px-4 py-2 text-slate-600">-</td>
+                                            </tr>
+                                            <tr class="hover:bg-slate-50">
+                                                <td class="px-2 py-2">
+                                                    <button class="p-1 hover:bg-slate-100 rounded"><i data-lucide="grip-vertical" class="w-4 h-4 text-slate-500"></i></button>
+                                                    <button class="p-1 hover:bg-slate-100 rounded"><i data-lucide="plus" class="w-3 h-3 text-slate-500"></i></button>
+                                                </td>
+                                                <td class="px-4 py-2 text-slate-700">36465306319 <i @click="openDetail('OL_build')" data-lucide="file-text" class="w-4 h-4 inline text-blue-500 cursor-pointer"></i></td>
+                                                <td class="px-4 py-2 text-slate-700">OL_build</td>
+                                                <td class="px-4 py-2">
+                                                    <div class="flex items-center gap-2">
+                                                        <span class="w-3 h-3 rounded-full bg-blue-500"></span>
+                                                        <span class="text-slate-700">运行中</span>
+                                                    </div>
+                                                </td>
+                                                <td class="px-4 py-2 text-slate-600">2025-04-06 10:28:03</td>
+                                                <td class="px-4 py-2 text-slate-600">2025-04-06 10:28:03</td>
+                                                <td class="px-4 py-2 text-slate-600">2025-04-06 10:28:03</td>
+                                                <td class="px-4 py-2 text-slate-600">2分23秒</td>
+                                            </tr>
+                                            <tr class="hover:bg-slate-50">
+                                                <td class="px-2 py-2">
+                                                    <button class="p-1 hover:bg-slate-100 rounded"><i data-lucide="grip-vertical" class="w-4 h-4 text-slate-500"></i></button>
+                                                    <button class="p-1 hover:bg-slate-100 rounded"><i data-lucide="plus"class="w-3 h-3 text-slate-500"></i></button>
+                                                </td>
+                                                <td class="px-4 py-2 text-slate-700">36465306319 <i @click="openDetail('OL_publish')" data-lucide="file-text" class="w-4 h-4 inline text-blue-500 cursor-pointer"></i></td>
+                                                <td class="px-4 py-2 text-slate-700">OL_publish</td>
+                                                <td class="px-4 py-2">
+                                                    <div class="flex items-center gap-2">
+                                                        <span class="w-3 h-3 rounded-full bg-blue-500"></span>
+                                                        <span class="text-slate-700">运行中</span>
+                                                    </div>
+                                                </td>
+                                                <td class="px-4 py-2 text-slate-600">2025-04-06 08:28:33</td>
+                                                <td class="px-4 py-2 text-slate-600">2025-04-06 08:28:33</td>
+                                                <td class="px-4 py-2 text-slate-600">2025-04-06 08:28:33</td>
+                                                <td class="px-4 py-2 text-slate-600">2分23秒</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 详情抽屉 - TritiumEval运行详情 -->
+            <div x-show="detailDrawerOpen" x-cloak class="fixed inset-0 z-50 flex justify-end">
+                <div x-show="detailDrawerOpen" x-transition.opacity @click="detailDrawerOpen = false" class="absolute inset-0 bg-slate-900/40 backdrop-blur-sm"></div>
+                <div x-show="detailDrawerOpen" x-transition:enter="transition transform duration-300 ease-out" x-transition:enter-start="translate-x-full" class="relative w-[800px] bg-white h-full shadow-2xl flex flex-col border-l border-slate-200">
+                    <div class="p-5 border-b border-slate-100 flex items-center justify-between bg-white sticky top-0 z-10">
+                        <div>
+                            <h2 class="text-xl font-bold text-slate-900 flex items-center gap-2">
+                                <span>TritiumEval运行详情</span>
+                            </h2>
+                        </div>
+                        <button @click="detailDrawerOpen = false" class="p-2 hover:bg-slate-100 rounded-full transition-all">
+                            <i data-lucide="x" class="w-5 h-5 text-slate-400"></i>
+                        </button>
+                    </div>
+
+                    <!-- 主标签页 -->
+                    <div class="flex border-b border-slate-200 px-4">
+                        <button @click="detailMainTab = 'link'" :class="detailMainTab === 'link' ? 'border-blue-600 text-blue-600 bg-blue-50/50 font-bold' : 'border-transparent text-slate-500 hover:text-slate-700'" class="px-4 py-2.5 text-sm border-b-2 -mb-px rounded-t-md transition-all">运行链路</button>
+                        <button @click="detailMainTab = 'metrics'" :class="detailMainTab === 'metrics' ? 'border-blue-600 text-blue-600 bg-blue-50/50 font-bold' : 'border-transparent text-slate-500 hover:text-slate-700'" class="px-4 py-2.5 text-sm border-b-2 -mb-px rounded-t-md transition-all">自定义指标</button>
+                        <button @click="detailMainTab = 'config'" :class="detailMainTab === 'config' ? 'border-blue-600 text-blue-600 bg-blue-50/50 font-bold' : 'border-transparent text-slate-500 hover:text-slate-700'" class="px-4 py-2.5 text-sm border-b-2 -mb-px rounded-t-md transition-all">属性配置</button>
+                    </div>
+
+                    <div class="flex-1 overflow-y-auto p-5" x-show="detailMainTab === 'link'">
+                        <!-- 进度条 -->
+                        <div class="flex items-center gap-2 mb-6">
+                            <div class="flex items-center">
+                                <span class="text-green-600"><i data-lucide="check-circle" class="w-6 h-6 fill-current"></i></span>
+                                <span class="ml-2 font-medium text-slate-700">资源调度(Driver)</span>
+                            </div>
+                            <div class="w-8 h-0.5 bg-green-500"></div>
+                            <div class="flex items-center">
+                                <span class="text-green-600"><i data-lucide="check-circle" class="w-6 h-6 fill-current"></i></span>
+                                <span class="ml-2 font-medium text-slate-700">节点执行(Executor)</span>
+                            </div>
+                            <div class="w-8 h-0.5 bg-slate-300"></div>
+                            <div class="flex items-center relative group">
+                                <span class="text-red-600"><i data-lucide="x-circle" class="w-6 h-6 fill-current"></i></span>
+                                <span class="ml-2 font-medium text-slate-700 flex items-center gap-1">训练任务 <i data-lucide="chevron-down" class="w-4 h-4"></i></span>
+                            </div>
+                        </div>
+
+                        <!-- 日志子标签 -->
+                        <div class="flex gap-2 mb-5 bg-slate-50 rounded-lg p-1 inline-flex">
+                            <button class="px-4 py-1.5 text-sm rounded bg-white shadow-sm text-slate-600 hover:bg-slate-50">Driver日志</button>
+                            <button class="px-4 py-1.5 text-sm rounded bg-white shadow-sm text-slate-600 hover:bg-slate-50">Executor日志</button>
+                            <button class="px-4 py-1.5 text-sm rounded bg-blue-50 text-blue-700 font-medium shadow-sm">训练日志</button>
+                        </div>
+
+                        <!-- 机器选择 -->
+                        <div class="flex items-center justify-end mb-4">
+                            <div class="border border-slate-200 rounded-lg shadow-sm p-2 bg-white">
+                                <div class="flex items-center gap-2 px-2 py-1 cursor-pointer hover:bg-slate-50 rounded">
+                                    <span class="text-green-600"><i data-lucide="check-circle" class="w-4 h-4"></i></span>
+                                    <span class="text-sm text-slate-700">lijiangnan12-256bd694</span>
+                                </div>
+                                <div class="flex items-center gap-2 px-2 py-1 cursor-pointer hover:bg-slate-50 rounded">
+                                    <span class="text-blue-600"><i data-lucide="circle" class="w-4 h-4"></i></span>
+                                    <span class="text-sm text-slate-700">lijiangnan12-256bd693</span>
+                                </div>
+                                <div class="flex items-center gap-2 px-2 py-1 cursor-pointer hover:bg-slate-50 rounded">
+                                    <span class="text-red-600"><i data-lucide="x-circle" class="w-4 h-4"></i></span>
+                                    <span class="text-sm text-slate-700">lijiangnan12-256bd692</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 训练任务选择 -->
+                        <div class="flex items-center gap-3 mb-4">
+                            <label class="text-sm text-slate-600 whitespace-nowrap">训练任务历史:</label>
+                            <select class="flex-1 px-3 py-2 border border-slate-300 rounded-md text-sm text-slate-700 bg-white focus:outline-none focus:ring-1 focus:ring-blue-500">
+                                <option>✕ lijiangnan12-256bd694</option>
+                            </select>
+                            <button class="p-2 border border-slate-300 rounded hover:bg-slate-50"><i data-lucide="file-text" class="w-4 h-4 text-slate-600"></i></button>
+                            <button class="text-sm text-slate-700 hover:text-blue-600 font-medium">查看任务</button>
+                            <button class="text-sm text-blue-600 hover:text-blue-800 font-medium">重提任务</button>
+                        </div>
+
+                        <!-- 日志文件选择 -->
+                        <div class="flex items-center gap-3 mb-4">
+                            <label class="text-sm text-slate-600 whitespace-nowrap">运行日志文件:</label>
+                            <select class="flex-1 px-3 py-2 border border-slate-300 rounded-md text-sm text-slate-700 bg-white focus:outline-none focus:ring-1 focus:ring-blue-500">
+                                <option>lijiangnan12-256bd694-chief-0</option>
+                            </select>
+                            <button class="p-2 border border-slate-300 rounded hover:bg-slate-50"><i data-lucide="file-text" class="w-4 h-4 text-slate-600"></i></button>
+                            <button class="p-2 border border-slate-300 rounded hover:bg-slate-50"><i data-lucide="refresh-cw" class="w-4 h-4 text-slate-600"></i></button>
+                        </div>
+
+                        <!-- 日志内容 -->
+                        <div class="border border-slate-200 rounded-lg bg-slate-50 max-h-[480px] overflow-y-auto">
+                            <pre class="p-5 text-sm font-mono leading-relaxed text-slate-700 whitespace-pre-wrap">export CUSTOM_ROLES_CONFIG='{"cluster": {}, "task": {"type": "chief", "index": 0}}'
+WARNING:tensorflow:From /usr/local/anaconda3/lib/python3.7/site-packages/tensorflow_core/python/compat/v2_compat.py:68:
+disable_resource_variables (from tensorflow.python.ops.variable_scope) is deprecated and will be removed in a future version.
+Instructions for updating:
+non-resource variables are not supported in the long term
+2026-02-11 11:39:41.49.54.67:/usr/local/anaconda3/lib/python3.7/site-packages/tritium/framework/model_runner/setups.py:70 - please note that:
+/home/lijiangnan12/airflow/dcn_refresh/3073151596/TritiumEval/data_config/data_file is used to fill data_config.data_source_file
+2026-02-11 11:39:41.49.54.67:/usr/local/anaconda3/lib/python3.7/site-packages/tritium/framework/model_runner/setups.py:70 - please note that:
+/home/lijiangnan12/airflow/dcn_refresh/3073151596/TritiumEval/data_config/data_file is used to fill data_config.data_source_file
+2026-02-11 11:39:41.49.54.54.67:/usr/local/anaconda3/lib/python3.7/site-packages/tritium/framework/model_runner/setups.py:70 - please note that:
+/home/lijiangnan12/airflow/dcn_refresh/3073151596/TritiumEval/data_config/data_file is used to fill data_config.data_source_file
+                            </pre>
+                        </div>
+
+                    </div>
+
+                    <div class="flex-1 overflow-y-auto p-5" x-show="detailMainTab === 'metrics'">
+                        <!-- 搜索框 -->
+                        <div class="mb-4 relative">
+                            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                            <input type="text" placeholder="输入指标名" class="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-md text-sm bg-white focus:outline-none focus:ring-1 focus:ring-blue-500" />
+                        </div>
+
+                        <!-- 指标表格 -->
+                        <div class="border border-slate-200 rounded-md overflow-hidden mb-6">
+                            <table class="w-full text-sm">
+                                <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                                    <tr>
+                                        <th class="px-4 py-2 text-left font-medium">指标</th>
+                                        <th class="px-4 py-2 text-left font-medium">值</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100 bg-white">
+                                    <tr class="hover:bg-slate-50">
+                                        <td class="px-4 py-2 text-slate-700">training_score</td>
+                                        <td class="px-4 py-2 text-slate-600">0.9752</td>
+                                    </tr>
+                                    <tr class="hover:bg-slate-50">
+                                        <td class="px-4 py-2 text-slate-700">training_roc_auc</td>
+                                        <td class="px-4 py-2 text-slate-600">0.9981</td>
+                                    </tr>
+                                    <tr class="hover:bg-slate-50">
+                                        <td class="px-4 py-2 text-slate-700">training_accuracy_score</td>
+                                        <td class="px-4 py-2 text-slate-600">0.9755</td>
+                                    </tr>
+                                    <tr class="hover:bg-slate-50">
+                                        <td class="px-4 py-2 text-slate-700">training_precision_score</td>
+                                        <td class="px-4 py-2 text-slate-600">0.9767</td>
+                                    </tr>
+                                    <tr class="hover:bg-slate-50">
+                                        <td class="px-4 py-2 text-slate-700">training_log_loss</td>
+                                        <td class="px-4 py-2 text-slate-600">0.1356</td>
+                                    </tr>
+                                    <tr class="hover:bg-slate-50">
+                                        <td class="px-4 py-2 text-slate-700">training_f1_score</td>
+                                        <td class="px-4 py-2 text-slate-600">0.9749</td>
+                                    </tr>
+                                    <tr class="hover:bg-slate-50">
+                                        <td class="px-4 py-2 text-slate-700">training_recall_score</td>
+                                        <td class="px-4 py-2 text-slate-600">0.9745</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- 图表网格 -->
+                        <div class="grid grid-cols-3 gap-4">
+                            <!-- batch_accuracy -->
+                            <div class="border border-slate-200 rounded-md bg-white p-3">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-xs font-medium text-slate-600">batch_accuracy</span>
+                                    <i data-lucide="more-vertical" class="w-4 h-4 text-slate-400"></i>
+                                </div>
+                                <div class="h-32 relative">
+                                    <canvas class="metric-chart" data-chart="batch_accuracy"></canvas>
+                                </div>
+                                <div class="mt-2 text-xs text-slate-500 flex items-center gap-1">
+                                    <span class="w-3 h-0.5 bg-blue-500"></span>
+                                    <span>bold-sig-713 (batch,accuracy)</span>
+                                </div>
+                            </div>
+                            <!-- batch_loss -->
+                            <div class="border border-slate-200 rounded-md bg-white p-3">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-xs font-medium text-slate-600">batch_loss</span>
+                                    <i data-lucide="more-vertical" class="w-4 h-4 text-slate-400"></i>
+                                </div>
+                                <div class="h-32 relative">
+                                    <canvas class="metric-chart" data-chart="batch_loss"></canvas>
+                                </div>
+                                <div class="mt-2 text-xs text-slate-500 flex items-center gap-1">
+                                    <span class="w-3 h-0.5 bg-blue-500"></span>
+                                    <span>bold-sig-713 (batch,loss)</span>
+                                </div>
+                            </div>
+                            <!-- train_accuracy -->
+                            <div class="border border-slate-200 rounded-md bg-white p-3">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-xs font-medium text-slate-600">train_accuracy</span>
+                                    <i data-lucide="more-vertical" class="w-4 h-4 text-slate-400"></i>
+                                </div>
+                                <div class="h-32 relative">
+                                    <canvas class="metric-chart" data-chart="train_accuracy"></canvas>
+                                </div>
+                                <div class="mt-2 text-xs text-slate-500 flex items-center gap-1">
+                                    <span class="w-3 h-0.5 bg-blue-500"></span>
+                                    <span>bold-sig-713 (train,accuracy)</span>
+                                </div>
+                            </div>
+                            <!-- train_loss -->
+                            <div class="border border-slate-200 rounded-md bg-white p-3">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-xs font-medium text-slate-600">train_loss</span>
+                                    <i data-lucide="more-vertical" class="w-4 h-4 text-slate-400"></i>
+                                </div>
+                                <div class="h-32 relative">
+                                    <canvas class="metric-chart" data-chart="train_loss"></canvas>
+                                </div>
+                                <div class="mt-2 text-xs text-slate-500 flex items-center gap-1">
+                                    <span class="w-3 h-0.5 bg-blue-500"></span>
+                                    <span>bold-sig-713 (train,loss)</span>
+                                </div>
+                            </div>
+                            <!-- val_accuracy -->
+                            <div class="border border-slate-200 rounded-md bg-white p-3">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-xs font-medium text-slate-600">val_accuracy</span>
+                                    <i data-lucide="more-vertical" class="w-4 h-4 text-slate-400"></i>
+                                </div>
+                                <div class="h-32 relative">
+                                    <canvas class="metric-chart" data-chart="val_accuracy"></canvas>
+                                </div>
+                                <div class="mt-2 text-xs text-slate-500 flex items-center gap-1">
+                                    <span class="w-3 h-0.5 bg-blue-500"></span>
+                                    <span>bold-sig-713 (val,accuracy)</span>
+                                </div>
+                            </div>
+                            <!-- val_loss -->
+                            <div class="border border-slate-200 rounded-md bg-white p-3">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-xs font-medium text-slate-600">val_loss</span>
+                                    <i data-lucide="more-vertical" class="w-4 h-4 text-slate-400"></i>
+                                </div>
+                                <div class="h-32 relative">
+                                    <canvas class="metric-chart" data-chart="val_loss"></canvas>
+                                </div>
+                                <div class="mt-2 text-xs text-slate-500 flex items-center gap-1">
+                                    <span class="w-3 h-0.5 bg-blue-500"></span>
+                                    <span>bold-sig-713 (val,loss)</span>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <div class="flex-1 overflow-y-auto p-5" x-show="detailMainTab === 'config'">
+                        <div class="text-center text-slate-500 py-10">属性配置内容待加载</div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        window.onload = () => {
+            lucide.createIcons();
+            setTimeout(() => initMetricCharts(), 100);
+        };
+
+        function initMetricCharts() {
+            if (!window.Chart) return;
+
+            // 定义每个图表的数据和趋势
+            const chartConfigs = {
+                batch_accuracy: {
+                    data: [78, 85, 81, 90, 88, 93, 91, 86, 92, 89, 95, 93, 88, 96, 92, 94, 87, 95, 93, 97],
+                    min: 70, max: 100
+                },
+                batch_loss: {
+                    data: [0.62, 0.35, 0.48, 0.22, 0.38, 0.26, 0.18, 0.30, 0.20, 0.28, 0.16, 0.22, 0.15, 0.25, 0.17, 0.19, 0.14, 0.21, 0.15, 0.16],
+                    min: 0.1, max: 0.65
+                },
+                train_accuracy: {
+                    data: [0, 0.2*100, 0.35*100, 0.50*100, 0.62*100, 0.70*100, 0.76*100, 0.81*100, 0.84*100, 0.87*100, 0.89*100, 0.91*100],
+                    min: 0, max: 100
+                },
+                train_loss: {
+                    data: [0.60, 0.50, 0.44, 0.38, 0.32, 0.28, 0.24, 0.21, 0.19, 0.17, 0.16, 0.14],
+                    min: 0.1, max: 0.65
+                },
+                val_accuracy: {
+                    data: [81, 82, 84, 85, 87, 89, 91, 92],
+                    min: 80, max: 100
+                },
+                val_loss: {
+                    data: [0.58, 0.51, 0.45, 0.38, 0.32, 0.26, 0.20, 0.15],
+                    min: 0.1, max: 0.65
+                }
+            };
+
+            const steps = {
+                batch_accuracy: Array.from({length: 20}, (_, i) => i * 500),
+                batch_loss: Array.from({length: 20}, (_, i) => i * 500),
+                train_accuracy: Array.from({length: 12}, (_, i) => i),
+                train_loss: Array.from({length: 12}, (_, i) => i),
+                val_accuracy: Array.from({length: 8}, (_, i) => i),
+                val_loss: Array.from({length: 8}, (_, i) => i),
+            };
+
+            document.querySelectorAll('.metric-chart').forEach(canvas => {
+                const name = canvas.dataset.chart;
+                const cfg = chartConfigs[name];
+                const ctx = canvas.getContext('2d');
+
+                // 归一化到百分比坐标
+                const data = cfg.data.map(v => v);
+
+                new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: steps[name],
+                        datasets: [{
+                            data: data,
+                            borderColor: '#2563eb',
+                            backgroundColor: 'rgba(37, 99, 235, 0.1)',
+                            borderWidth: 1.5,
+                            tension: 0.4,
+                            fill: false,
+                            pointRadius: 0
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            x: { display: true, ticks: { maxTicksLimit: 2 }, grid: { display: true, color: 'rgba(0,0,0,0.05)' } },
+                            y: { display: true, min: cfg.min, max: cfg.max, ticks: { maxTicksLimit: 3 }, grid: { display: true, color: 'rgba(0,0,0,0.05)' } }
+                        }
+                    }
+                });
+            });
+        }
+    </script>
+</body>
+</html>
